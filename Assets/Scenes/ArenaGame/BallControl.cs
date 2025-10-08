@@ -10,6 +10,11 @@ public class BallControl : MonoBehaviour
     Vector3 movement;
     public LeapProvider leapProvider;
     Vector3 tip_pos;
+    float tolerance = 5f;
+    bool handDetected = false;
+    bool ballGrabbed = false;
+
+    Vector3 pinch_pos;
 
     // Start is called before the first frame update
     void Start()
@@ -17,11 +22,14 @@ public class BallControl : MonoBehaviour
         Ball = GetComponent<Rigidbody>();
         movement = new Vector3(0f, 0f, 0f);
         tip_pos = new Vector3(0f, 0f, 0f);
+        pinch_pos = Vector3.zero;
     }
 
     // FixedUpdate is called once per frame
     void FixedUpdate()
     {
+        movement = Vector3.zero;
+
         if (Input.GetKey("up"))
         {
             print("up arrow key is held down");
@@ -45,8 +53,17 @@ public class BallControl : MonoBehaviour
             print("right arrow key is held down");
             movement = Vector3.right;
         }
-        Vector3 diff = tip_pos - Ball.position;
-        Ball.AddForce(diff * speed);
+        if (handDetected == true)
+        {
+            handDetected = false;
+            Vector3 diff = tip_pos - Ball.position;
+            Ball.AddForce(diff * speed);
+        }
+        if (ballGrabbed == true)
+        {
+            Ball.position = pinch_pos;
+        }
+        //Ball.AddForce(movement * speed);
     }
 
     private void OnEnable()
@@ -66,17 +83,32 @@ public class BallControl : MonoBehaviour
         {
             if (hand.IsLeft)
             {
-                Debug.Log("We found a <left> hand !");
+                if (hand.PinchStrength > 0.8)
+                {
+                    Debug.Log("Left hand is pinching!");
+                    pinch_pos = hand.GetPinchPosition();
+                    Debug.Log(pinch_pos);
+                    Debug.Log(Ball.position);
+                    float dist = Vector3.Distance(pinch_pos, Ball.position);
+                    if (dist < tolerance)
+                    {
+                        ballGrabbed = true;
+                        Debug.Log("pinching is POSSIBLE!");
+                    }
+                }
+                else
+                {
+                    ballGrabbed = false;
+                }
+                // Debug.Log("We found a <left> hand !");
             }
-            else {
+            else
+            {
+                handDetected = true;
                 tip_pos = hand.GetFinger(Finger.FingerType.INDEX).TipPosition;
                 Debug.Log(tip_pos);
                 Debug.Log("We found a <right> hand !");
             }
         }
-
-        //Use a helpful utility function to get the first hand that matches the Chirality
-        Hand _leftHand = frame.GetHand(Chirality.Left);
-        Hand _rightHand = frame.GetHand(Chirality.Right);
-        }
+    }
 }
